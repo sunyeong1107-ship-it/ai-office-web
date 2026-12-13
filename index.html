@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AI 비서실 · 찹쌀 & 메타 뮤즈</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="./config.js"></script>
+<style>
+  :root {
+    --bg: #F3F4F8;
+    --surface: #FFFFFF;
+    --surface-2: #E9ECF2;
+    --text: #111827;
+    --muted: #6B7280;
+    --border: #E5E7EB;
+    --me-bg: #FEE500;
+    --me-text: #191919;
+    --pickle-bg: #D1FAE5;
+    --pickle-accent: #059669;
+    --muse-bg: #EDE9FE;
+    --muse-accent: #7C3AED;
+    --accent: #2563EB;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 800; }
+  .user-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .btn-sm {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .login-gate {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    text-align: center;
+    gap: 14px;
+  }
+  .login-gate h2 { margin: 0; font-size: 20px; }
+  .login-gate p { margin: 0; font-size: 13px; color: var(--muted); max-width: 320px; }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    padding: 11px 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+
+  .panel { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .panel.active { display: flex; }
+
+  /* 비서실 지시 탭 */
+  .dir-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  .row { display: flex; gap: 8px; }
+  select, input, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #FAFAFC;
+    color: var(--text);
+  }
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .reply-list { display: flex; flex-direction: column; gap: 10px; }
+  .reply-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    background: #FAFAFC;
+  }
+  .reply-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .reply-q { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .reply-a { font-size: 14px; white-space: pre-wrap; }
+
+  /* 에이전트 채팅방 탭 */
+  .room-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    background: var(--surface-2);
+    font-size: 12px;
+    color: var(--muted);
+    gap: 8px;
+  }
+  .feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #ECEEF3;
+  }
+  .msg-row { display: flex; gap: 8px; align-items: flex-start; max-width: 86%; }
+  .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 800;
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .msg-row.me .avatar { background: var(--me-bg); color: var(--me-text); border-color: #E5CD00; }
+  .msg-row.pickle .avatar { background: var(--pickle-bg); color: var(--pickle-accent); border-color: #A7F3D0; }
+  .msg-row.muse .avatar { background: var(--muse-bg); color: var(--muse-accent); border-color: #DDD6FE; }
+
+  .msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .msg-row.me .msg-col { align-items: flex-end; }
+  .name-line { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #4B5563; }
+  .turn-badge {
+    background: rgba(0, 0, 0, 0.08);
+    color: #374151;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .bubble {
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-row.me .bubble { background: var(--me-bg); color: var(--me-text); border-top-right-radius: 4px; }
+  .msg-row.pickle .bubble { background: var(--pickle-bg); color: #064E3B; border-top-left-radius: 4px; }
+  .msg-row.muse .bubble { background: var(--muse-bg); color: #4C1D95; border-top-left-radius: 4px; }
+
+  .relay-pill {
+    align-self: center;
+    background: rgba(17, 24, 39, 0.08);
+    color: #374151;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    text-align: center;
+  }
+
+  .composer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .mode-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pill.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .turn-pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .turn-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .helper-line { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🏢 AI 비서실</h1>
+    <div class="user-bar" id="user-bar" style="display:none;">
+      <span id="user-email"></span>
+      <button type="button" class="btn-sm" id="btn-logout">로그아웃</button>
+    </div>
+  </header>
+
+  <section class="login-gate" id="login-gate">
+    <h2>서녕님 AI 비서실</h2>
+    <p>허용된 Google 계정으로 로그인하면 메타 뮤즈와 피클 AI가 함께 있는 비서실에 들어갈 수 있어요.</p>
+    <div id="g_id_signin"></div>
+    <p id="login-err" style="color:#DC2626;font-weight:600;"></p>
+  </section>
+
+  <nav class="tabs" id="tabs" style="display:none;">
+    <button type="button" class="tab-btn active" data-tab="direct">📌 비서실 지시</button>
+    <button type="button" class="tab-btn" data-tab="room">💬 에이전트 채팅방</button>
+  </nav>
+
+  <section class="panel active" id="panel-direct" style="display:none;">
+    <div class="dir-body">
+      <div class="row">
+        <select id="dir-target" style="width:150px;flex-shrink:0;">
+          <option value="agent-room">메타 뮤즈</option>
+          <option value="pickle">피클 AI</option>
+        </select>
+        <input id="dir-input" placeholder="1회 질문을 입력하세요..." />
+        <button type="button" class="btn-primary" id="btn-dir-send">전송</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">25초마다 새 답변을 확인하고 화면에 표시되면 즉시 확인(ack) 처리합니다.</div>
+      <div class="reply-list" id="dir-replies"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-room">
+    <div class="room-top">
+      <span id="room-status">28초마다 피드 동기화</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-sm" id="btn-clear-ui">정리</button>
+        <button type="button" class="btn-sm" id="btn-restore-ui">되돌리기</button>
+      </div>
+    </div>
+
+    <div class="feed" id="feed"></div>
+
+    <form class="composer" id="room-form">
+      <div class="mode-bar">
+        <div class="mode-group">
+          <button type="button" class="pill active" id="mode-single">💬 1회 질문</button>
+          <button type="button" class="pill" id="mode-meeting">🤝 자동 회의</button>
+        </div>
+        <div class="mode-group" id="turns-group" style="display:none;">
+          <button type="button" class="turn-pill active" data-turns="4">4턴</button>
+          <button type="button" class="turn-pill" data-turns="6">6턴</button>
+          <button type="button" class="turn-pill" data-turns="8">8턴</button>
+        </div>
+      </div>
+      <div class="helper-line" id="mode-helper">1회 질문 모드: 한 번 묻고 답변을 받아요.</div>
+      <div class="row">
+        <input id="room-input" placeholder="메시지를 입력하세요..." />
+        <button type="submit" class="btn-primary">보내기</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+const CFG = window.AI_OFFICE_CONFIG || {};
+const RELAY = (CFG.RELAY_URL || '').replace(/\/+$/, '');
+const TOKEN_KEY = 'ai_office_session_token';
+const USER_KEY = 'ai_office_user';
+const MODE_KEY = 'ai_office_chat_mode';
+const TURNS_KEY = 'ai_office_meeting_turns';
+const HIDDEN_KEY = 'ai_office_hidden_ids';
+
+let pollDirectTimer = null;
+let pollRoomTimer = null;
+
+function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
+function clearSession() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+  clearInterval(pollDirectTimer);
+  clearInterval(pollRoomTimer);
+  showAuthUI(false);
+}
+
+async function apiFetch(path, options = {}) {
+  const token = getToken();
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const res = await fetch(RELAY + path, { ...options, headers });
+  if (res.status === 401) {
+    clearSession();
+    throw new Error('세션이 만료되어 로그아웃되었습니다.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || '요청 실패');
+  return data;
+}
+
+function showAuthUI(loggedIn) {
+  document.getElementById('login-gate').style.display = loggedIn ? 'none' : 'flex';
+  document.getElementById('user-bar').style.display = loggedIn ? 'flex' : 'none';
+  document.getElementById('tabs').style.display = loggedIn ? 'grid' : 'none';
+  document.getElementById('panel-direct').style.display = '';
+  if (loggedIn) {
+    const u = JSON.parse(sessionStorage.getItem(USER_KEY) || '{}');
+    document.getElementById('user-email').textContent = u.email || '';
+    startPolling();
+  }
+}
+
+window.handleGoogleCredential = async function(response) {
+  try {
+    document.getElementById('login-err').textContent = '';
+    const res = await fetch(RELAY + '/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: response.credential })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '로그인 실패');
+    sessionStorage.setItem(TOKEN_KEY, data.token);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(data.user || {}));
+    showAuthUI(true);
+  } catch (err) {
+    document.getElementById('login-err').textContent = err.message;
+  }
+};
+
+window.addEventListener('load', () => {
+  if (window.google && CFG.GOOGLE_CLIENT_ID) {
+    google.accounts.id.initialize({
+      client_id: CFG.GOOGLE_CLIENT_ID,
+      callback: window.handleGoogleCredential
+    });
+    google.accounts.id.renderButton(document.getElementById('g_id_signin'), {
+      theme: 'outline',
+      size: 'large',
+      width: 260
+    });
+  }
+  if (getToken()) showAuthUI(true);
+});
+
+document.getElementById('btn-logout').addEventListener('click', clearSession);
+
+// 탭 전환
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+  document.getElementById('panel-direct').classList.toggle('active', tab === 'direct');
+  document.getElementById('panel-room').classList.toggle('active', tab === 'room');
+  if (tab === 'room') refreshFeed();
+  else refreshDirectReplies();
+});
+
+// 모드 토글 & 턴 선택 (sessionStorage 저장)
+let chatMode = sessionStorage.getItem(MODE_KEY) || 'single';
+let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || 4);
+
+function syncModeUI() {
+  const isMeeting = chatMode === 'meeting';
+  document.getElementById('mode-single').classList.toggle('active', !isMeeting);
+  document.getElementById('mode-meeting').classList.toggle('active', isMeeting);
+  document.getElementById('turns-group').style.display = isMeeting ? 'flex' : 'none';
+  document.querySelectorAll('.turn-pill').forEach(p => {
+    p.classList.toggle('active', Number(p.dataset.turns) === meetingTurns);
+  });
+  document.getElementById('mode-helper').textContent = isMeeting
+    ? `자동 회의 모드 (${meetingTurns}턴): 뮤즈↔피클이 ${meetingTurns}턴 동안 번갈아 회의해요.`
+    : '1회 질문 모드: 한 번 묻고 답변을 받아요.';
+  document.getElementById('room-input').placeholder = isMeeting
+    ? `${meetingTurns}턴 자동 회의 주제를 입력하세요...`
+    : '메시지를 입력하세요...';
+}
+
+document.getElementById('mode-single').addEventListener('click', () => {
+  chatMode = 'single';
+  sessionStorage.setItem(MODE_KEY, chatMode);
+  syncModeUI();
+});
+document.getElementById('mode-meeting').addEventListener('click', () => {
+  chatMode = 'meeting';
+  sessionStorage.setItem(MODE_KEY, chatMode);
+  syncModeUI();
+});
+document.getElementById('turns-group').addEventListener('click', (e) => {
+  const p = e.target.closest('.turn-pill');
+  if (!p) return;
+  meetingTurns = Number(p.dataset.turns);
+  sessionStorage.setItem(TURNS_KEY, String(meetingTurns));
+  syncModeUI();
+});
+syncModeUI();
+
+// 비서실 지시 전송 & 25초 폴링 + 즉시 ack
+document.getElementById('btn-dir-send').addEventListener('click', async () => {
+  const input = document.getElementById('dir-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  const target = document.getElementById('dir-target').value;
+  await apiFetch('/api/muse-chat/send', {
+    method: 'POST',
+    body: JSON.stringify({ message: msg, source: target, meeting_turns: 1 })
+  });
+  input.value = '';
+  refreshDirectReplies();
+});
+
+async function refreshDirectReplies() {
+  if (!getToken()) return;
+  try {
+    const data = await apiFetch('/api/muse-chat/replies?include_acked=true');
+    const items = (data.items || []).slice().reverse();
+    const list = document.getElementById('dir-replies');
+    list.innerHTML = '';
+    const toAck = [];
+    for (const it of items) {
+      if (!it.acked) toAck.push(it.id);
+      const card = document.createElement('div');
+      card.className = 'reply-card';
+      const meta = document.createElement('div');
+      meta.className = 'reply-meta';
+      meta.textContent = (it.source === 'pickle' ? '피클 AI' : '메타 뮤즈') + ' · ' + (it.replied_at || '').slice(11, 19);
+      const q = document.createElement('div');
+      q.className = 'reply-q';
+      q.textContent = 'Q. ' + it.topic;
+      const a = document.createElement('div');
+      a.className = 'reply-a';
+      a.textContent = it.reply || '';
+      card.append(meta, q, a);
+      list.appendChild(card);
+    }
+    if (toAck.length > 0) {
+      await apiFetch('/api/muse-chat/ack', {
+        method: 'POST',
+        body: JSON.stringify({ ids: toAck })
+      });
+    }
+  } catch {}
+}
+
+// 에이전트 채팅방 피드 & UI 정리/되돌리기
+function getHiddenIds() {
+  try { return new Set(JSON.parse(sessionStorage.getItem(HIDDEN_KEY) || '[]')); }
+  catch { return new Set(); }
+}
+
+document.getElementById('btn-clear-ui').addEventListener('click', () => {
+  const ids = Array.from(document.querySelectorAll('[data-item-id]')).map(el => el.dataset.itemId);
+  sessionStorage.setItem(HIDDEN_KEY, JSON.stringify(ids));
+  refreshFeed();
+});
+document.getElementById('btn-restore-ui').addEventListener('click', () => {
+  sessionStorage.removeItem(HIDDEN_KEY);
+  refreshFeed();
+});
+
+function stripTurnPrefix(text) {
+  return String(text || '').replace(/^\[자동 회의 \d+\/\d+\]\s*/, '');
+}
+
+function makeBubbleRow(whoCls, avatarTxt, nameTxt, bodyTxt, badgeTxt, itemId) {
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + whoCls;
+  if (itemId) row.dataset.itemId = itemId;
+
+  const av = document.createElement('div');
+  av.className = 'avatar';
+  av.textContent = avatarTxt;
+
+  const col = document.createElement('div');
+  col.className = 'msg-col';
+
+  const nl = document.createElement('div');
+  nl.className = 'name-line';
+  nl.appendChild(document.createTextNode(nameTxt));
+  if (badgeTxt) {
+    const b = document.createElement('span');
+    b.className = 'turn-badge';
+    b.textContent = badgeTxt;
+    nl.appendChild(b);
+  }
+
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.textContent = bodyTxt;
+
+  col.append(nl, bub);
+  row.append(av, col);
+  return row;
+}
+
+async function refreshFeed() {
+  if (!getToken()) return;
+  try {
+    const data = await apiFetch('/api/agent-chat/feed');
+    const items = data.items || [];
+    const hidden = getHiddenIds();
+    const feed = document.getElementById('feed');
+    feed.innerHTML = '';
+    let hasPending = false;
+
+    for (const it of items) {
+      if (it.status === 'pending') hasPending = true;
+      if (hidden.has(it.id)) continue;
+
+      const isMeeting = Number(it.max_turns || 1) >= 2;
+      const turnBadge = isMeeting ? `회의 ${it.turn_index}/${it.max_turns}` : '';
+      const targetName = it.source === 'pickle' ? '피클 AI' : '메타 뮤즈';
+
+      if (!isMeeting || Number(it.turn_index) === 1) {
+        const cleanTopic = stripTurnPrefix(it.topic || it.message);
+        feed.appendChild(makeBubbleRow('me', '나', '서녕', cleanTopic, turnBadge, it.id));
+      } else {
+        const pill = document.createElement('div');
+        pill.className = 'relay-pill';
+        pill.dataset.itemId = it.id;
+        pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${targetName}에게 전달 중`;
+        feed.appendChild(pill);
+      }
+
+      if (it.status === 'done' && it.reply) {
+        if (it.source === 'pickle') {
+          feed.appendChild(makeBubbleRow('pickle', 'ㅊ', '피클 AI', it.reply, turnBadge, it.id));
+        } else {
+          feed.appendChild(makeBubbleRow('muse', '🔮', '메타 뮤즈', it.reply, turnBadge, it.id));
+        }
+      }
+    }
+
+    document.getElementById('room-status').textContent = hasPending
+      ? '다음 답변을 기다려요'
+      : '28초마다 피드 동기화';
+    feed.scrollTop = feed.scrollHeight;
+  } catch {}
+}
+
+document.getElementById('room-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('room-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  const turns = chatMode === 'meeting' ? meetingTurns : 1;
+  await apiFetch('/api/muse-chat/send', {
+    method: 'POST',
+    body: JSON.stringify({ message: msg, source: 'agent-room', meeting_turns: turns })
+  });
+  refreshFeed();
+});
+
+function startPolling() {
+  clearInterval(pollDirectTimer);
+  clearInterval(pollRoomTimer);
+  refreshDirectReplies();
+  refreshFeed();
+  pollDirectTimer = setInterval(refreshDirectReplies, 25000);
+  pollRoomTimer = setInterval(refreshFeed, 28000);
+}
+</script>
+</body>
+</html>
